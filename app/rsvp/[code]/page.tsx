@@ -13,6 +13,7 @@ import {
   plusOneGuests,
 } from "@/lib/rsvp/queries";
 import { getRequestContext, rateLimitKey } from "@/lib/rsvp/request-context";
+import { formatEventDate } from "@/lib/rsvp/time";
 import { deadlineHasPassed, getSettings, rsvpIsEditable } from "@/lib/rsvp/settings";
 import { RSVP_STATUS_LABELS } from "@/lib/validation/rsvp";
 
@@ -22,13 +23,6 @@ export const metadata = {
   title: "Your Invitation | Jacob and Felicia Wedding",
   robots: { index: false, follow: false },
 };
-
-function formatDeadline(date: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    dateStyle: "long",
-    timeZone: "America/Vancouver",
-  }).format(date);
-}
 
 export default async function PartyPage({
   params,
@@ -135,7 +129,7 @@ export default async function PartyPage({
 
           {settings.rsvpDeadline && !closed ? (
             <p className="mt-4 text-sm uppercase tracking-[0.2em] text-muted">
-              Please reply by {formatDeadline(settings.rsvpDeadline)}
+              Please reply by {formatEventDate(settings.rsvpDeadline)}
             </p>
           ) : null}
 

@@ -1,5 +1,6 @@
 import { requireAdmin } from "@/lib/auth/dal";
 import { getSettings } from "@/lib/rsvp/settings";
+import { deadlineToDateInput } from "@/lib/rsvp/time";
 
 import { PageHeading } from "../../components/ui";
 import { SettingsForm } from "./SettingsForm";
@@ -18,11 +19,7 @@ export default async function SettingsPage() {
 
       <SettingsForm
         rsvpOpen={settings.rsvpOpen}
-        rsvpDeadline={
-          settings.rsvpDeadline
-            ? settings.rsvpDeadline.toISOString().slice(0, 10)
-            : ""
-        }
+        rsvpDeadline={deadlineToDateInput(settings.rsvpDeadline)}
         siteUrl={settings.siteUrl}
         ceremonyLabel={settings.ceremonyLabel}
         receptionLabel={settings.receptionLabel}

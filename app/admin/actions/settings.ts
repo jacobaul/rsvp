@@ -6,6 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
 import { settings } from "@/lib/db/schema";
+import { deadlineFromDateInput } from "@/lib/rsvp/time";
 import { settingsSchema } from "@/lib/validation/settings";
 
 import type { SettingsState } from "./settings-state";
@@ -57,7 +58,9 @@ export async function saveSettings(
     .update(settings)
     .set({
       rsvpOpen: data.rsvpOpen,
-      rsvpDeadline: data.rsvpDeadline ? new Date(data.rsvpDeadline) : null,
+      rsvpDeadline: data.rsvpDeadline
+        ? deadlineFromDateInput(data.rsvpDeadline)
+        : null,
       siteUrl: data.siteUrl.replace(/\/+$/, ""),
       ceremonyLabel: data.ceremonyLabel,
       receptionLabel: data.receptionLabel,

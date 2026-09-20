@@ -10,7 +10,7 @@ export default function GiftsPage() {
         <div className="mx-auto grid max-w-xl gap-6 text-lg leading-8 text-muted">
           <p>
             Having you with us on the day is the only thing we are asking for.
-            Gifts are not required or expected.Please do not feel any obligation.
+            Gifts are not required or expected. Please do not feel any obligation.
           </p>
           <p>
             If you would still like to give something, we are saving towards

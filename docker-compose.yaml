@@ -3,6 +3,7 @@ services:
   app:
     image: docker.abck.ca/rsvp:latest
     restart: unless-stopped
+    build: ./
     # Give in-flight requests and after() callbacks time to finish, so a
     # deploy never drops a view that was mid-write to the activity log.
     stop_grace_period: 20s

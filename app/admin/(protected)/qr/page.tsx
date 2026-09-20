@@ -57,12 +57,12 @@ export default async function QrPage({ searchParams }: PageProps<"/admin/qr">) {
               >
                 Mail-merge CSV
               </a>
-              <Link
-                href={`/admin/qr/print${query}`}
+              <a
+                href={`/api/admin/qr/sheet${query}`}
                 className={secondaryButtonClass}
               >
-                Print sheet
-              </Link>
+                Print sheet (PDF)
+              </a>
             </>
           ) : null
         }
