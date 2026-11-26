@@ -1,6 +1,12 @@
 import "server-only";
 
-import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
+import {
+  PDFDocument,
+  StandardFonts,
+  rgb,
+  type PDFFont,
+  type PDFPage,
+} from "pdf-lib";
 
 import { renderQrPng } from "./qr";
 
@@ -129,15 +135,7 @@ export async function buildQrSheetPdf(
       const cellTop = PAGE.height - MARGIN - row * cellHeight;
       const centre = cellLeft + cellWidth / 2;
 
-      // Cut guides, so a sheet can be trimmed into individual cards.
-      page.drawRectangle({
-        x: cellLeft + 6,
-        y: cellTop - cellHeight + 6,
-        width: cellWidth - 12,
-        height: cellHeight - 12,
-        borderColor: RULE,
-        borderWidth: 0.5,
-      });
+      drawCutGuide(page, cellLeft, cellTop, cellWidth, cellHeight);
 
       // Lay the text out from the bottom of the cell upwards, so a name that
       // wraps to three lines pushes the QR smaller rather than pushing the
@@ -191,16 +189,121 @@ export async function buildQrSheetPdf(
       });
     });
 
-    const footer = `Page ${pageIndex + 1} of ${pageCount}`;
-    const footerWidth = footerFont.widthOfTextAtSize(footer, 8);
-    page.drawText(footer, {
-      x: PAGE.width / 2 - footerWidth / 2,
-      y: MARGIN / 2,
-      size: 8,
-      font: footerFont,
-      color: MUTED,
+    drawFooter(page, footerFont, `Sheet ${pageIndex + 1} of ${pageCount} — front`);
+
+    // Every card needs the instructions on its own back, because the sheet
+    // gets cut up. The content is identical in every cell, so it does not
+    // matter which edge the printer flips on.
+    const back = pdf.addPage([PAGE.width, PAGE.height]);
+
+    slice.forEach((_entry, index) => {
+      const column = index % COLUMNS;
+      const row = Math.floor(index / COLUMNS);
+
+      const cellLeft = MARGIN + column * cellWidth;
+      const cellTop = PAGE.height - MARGIN - row * cellHeight;
+
+      drawCutGuide(back, cellLeft, cellTop, cellWidth, cellHeight);
+      drawCardBack(back, {
+        centre: cellLeft + cellWidth / 2,
+        cellTop,
+        cellHeight,
+        cellWidth,
+        headingFont: nameFont,
+        bodyFont: footerFont,
+      });
     });
+
+    drawFooter(back, footerFont, `Sheet ${pageIndex + 1} of ${pageCount} — back`);
   }
 
   return pdf.save();
+}
+
+function drawFooter(page: PDFPage, font: PDFFont, text: string) {
+  const width = font.widthOfTextAtSize(text, 8);
+
+  page.drawText(text, {
+    x: PAGE.width / 2 - width / 2,
+    y: MARGIN / 2,
+    size: 8,
+    font,
+    color: MUTED,
+  });
+}
+
+/** Trim marks, so a printed sheet can be cut into individual cards. */
+function drawCutGuide(
+  page: PDFPage,
+  cellLeft: number,
+  cellTop: number,
+  cellWidth: number,
+  cellHeight: number,
+) {
+  page.drawRectangle({
+    x: cellLeft + 6,
+    y: cellTop - cellHeight + 6,
+    width: cellWidth - 12,
+    height: cellHeight - 12,
+    borderColor: RULE,
+    borderWidth: 0.5,
+  });
+}
+
+/** The reverse of a card: what it is and what to do with it. */
+function drawCardBack(
+  page: PDFPage,
+  options: {
+    centre: number;
+    cellTop: number;
+    cellHeight: number;
+    cellWidth: number;
+    headingFont: PDFFont;
+    bodyFont: PDFFont;
+  },
+) {
+  const { centre, cellTop, cellHeight, cellWidth } = options;
+
+  const HEADING_SIZE = 16;
+  const BODY_SIZE = 11;
+  const BODY_LEADING = 15;
+
+  const bodyLines = wrapText(
+    "Scan the code on the other side to let us know if you can join us.",
+    options.bodyFont,
+    BODY_SIZE,
+    cellWidth - 60,
+    4,
+  );
+
+  // Centre the block vertically in the cell.
+  const blockHeight =
+    HEADING_SIZE + 16 + bodyLines.length * BODY_LEADING;
+  let cursor = cellTop - (cellHeight - blockHeight) / 2 - HEADING_SIZE;
+
+  const heading = "This is your RSVP card";
+  const headingWidth = options.headingFont.widthOfTextAtSize(
+    heading,
+    HEADING_SIZE,
+  );
+  page.drawText(heading, {
+    x: centre - headingWidth / 2,
+    y: cursor,
+    size: HEADING_SIZE,
+    font: options.headingFont,
+    color: INK,
+  });
+  cursor -= 16 + BODY_SIZE;
+
+  for (const line of bodyLines) {
+    const width = options.bodyFont.widthOfTextAtSize(line, BODY_SIZE);
+    page.drawText(line, {
+      x: centre - width / 2,
+      y: cursor,
+      size: BODY_SIZE,
+      font: options.bodyFont,
+      color: MUTED,
+    });
+    cursor -= BODY_LEADING;
+  }
 }

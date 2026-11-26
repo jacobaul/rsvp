@@ -34,7 +34,7 @@ export type RsvpFormProps = {
  * pages too; these are not part of admin settings yet.
  */
 const CEREMONY_TIME = "2:00 PM";
-const RECEPTION_TIME = "6:00 PM";
+const RECEPTION_TIME = "5:00 PM";
 
 const inputClass =
   "w-full border border-accent/30 bg-card px-3 py-2 text-base text-foreground placeholder:text-muted/60 focus:border-accent focus:outline-none";

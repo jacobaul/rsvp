@@ -11,6 +11,19 @@ RUN pnpm install --frozen-lockfile
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+
+# NEXT_PUBLIC_* values are inlined into the bundle when the code compiles, not
+# read at runtime, so they have to be present for `pnpm build`. Supplying them
+# only to the running container leaves `undefined` baked into the browser
+# JavaScript. These are public by definition: they ship to every visitor.
+ARG NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=""
+ARG NEXT_PUBLIC_SITE_URL=""
+ENV NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=$NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
+
+# No database is reachable at build time; migrations run at server start.
+ENV SKIP_DB_MIGRATE=1
+
 RUN pnpm build
 
 FROM node:22-alpine AS runner

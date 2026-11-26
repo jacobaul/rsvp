@@ -4,6 +4,11 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { formatCode } from "@/lib/rsvp/codes";
 import { guestDisplayName, listParties } from "@/lib/rsvp/queries";
 import {
+  RESPONSE_FILTERS,
+  matchesResponseFilter,
+  parseResponseFilter,
+} from "@/lib/rsvp/response-filters";
+import {
   RSVP_STATUS_LABELS,
   type RsvpStatusInput,
 } from "@/lib/validation/rsvp";
@@ -15,41 +20,6 @@ import {
   formatDateTime,
   secondaryButtonClass,
 } from "../../components/ui";
-
-const FILTERS = [
-  { value: "all", label: "All guests" },
-  { value: "attending", label: "Attending" },
-  { value: "dietary", label: "Has restrictions" },
-  { value: "ceremony", label: "Ceremony" },
-  { value: "reception", label: "Reception" },
-  { value: "declined", label: "Declined" },
-  { value: "pending", label: "No answer" },
-] as const;
-
-type FilterValue = (typeof FILTERS)[number]["value"];
-
-function matches(
-  status: RsvpStatusInput,
-  filter: FilterValue,
-  dietaryNotes: string | null,
-): boolean {
-  switch (filter) {
-    case "dietary":
-      return Boolean(dietaryNotes?.trim());
-    case "attending":
-      return status === "both" || status === "ceremony" || status === "reception";
-    case "ceremony":
-      return status === "both" || status === "ceremony";
-    case "reception":
-      return status === "both" || status === "reception";
-    case "declined":
-      return status === "declined";
-    case "pending":
-      return status === "pending";
-    default:
-      return true;
-  }
-}
 
 function tone(status: RsvpStatusInput): string {
   if (status === "declined") return "declined";
@@ -67,16 +37,11 @@ export default async function ResponsesPage({
     listParties({ sort: "name" }),
   ]);
 
-  const filterParam = Array.isArray(params.filter)
-    ? params.filter[0]
-    : params.filter;
-  const filter = (
-    FILTERS.some((entry) => entry.value === filterParam) ? filterParam : "all"
-  ) as FilterValue;
+  const filter = parseResponseFilter(params.filter);
 
   const rows = parties.flatMap((party) =>
     party.guests
-      .filter((guest) => matches(guest.rsvpStatus, filter, guest.dietaryNotes))
+      .filter((guest) => matchesResponseFilter(guest, filter))
       .map((guest) => ({
         key: `${party.id}-${guest.id}`,
         partyId: party.id,
@@ -97,14 +62,21 @@ export default async function ResponsesPage({
         title="Responses"
         description={`${rows.length} guest row${rows.length === 1 ? "" : "s"}.`}
         actions={
-          <a href="/api/admin/export/responses" className={secondaryButtonClass}>
+          <a
+            href={
+              filter === "all"
+                ? "/api/admin/export/responses"
+                : `/api/admin/export/responses?filter=${filter}`
+            }
+            className={secondaryButtonClass}
+          >
             Export CSV
           </a>
         }
       />
 
       <div className="flex flex-wrap gap-2">
-        {FILTERS.map((entry) => (
+        {RESPONSE_FILTERS.map((entry) => (
           <Link
             key={entry.value}
             href={
@@ -157,7 +129,9 @@ export default async function ResponsesPage({
                   <td className="px-3 py-3 text-foreground">
                     {row.guestName}
                     {row.isPlusOne ? (
-                      <span className="ml-2 text-xs text-muted">(extra guest)</span>
+                      <span className="ml-2 text-xs text-muted">
+                        (extra guest)
+                      </span>
                     ) : null}
                   </td>
                   <td className="px-3 py-3">

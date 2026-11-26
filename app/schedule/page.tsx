@@ -6,19 +6,19 @@ import { TravelMap } from "@/app/components/TravelMap";
 export default function SchedulePage() {
   const events = [
     {
-      time: "Afternoon (2:00 PM)",
+      time: "Early Afternoon (1:30 PM)",
       title: "Guests Arrive",
-      description: "Guests are asked to arrive at the venue at 2:00 PM to allow time for parking and settling in before the ceremony begins.",
+      description: "Please arrive by 1:30 PM to allow time for parking and settling in, so we can begin on time.",
     },
     {
-      time: "Afternoon",
+      time: "Afternoon (2:00 PM)",
       title: "Ceremony",
-      description: "The ceremony will take place at the pavilion, followed by time to mingle and enjoy the grounds.",
+      description: "The ceremony begins at 2:00 PM at the pavilion, followed by time to mingle and enjoy the grounds.",
     },
     {
-      time: "Early Evening (6:00 PM)",
+      time: "Early Evening (5:00 PM)",
       title: "Reception and Dinner",
-      description: "Dinner service begins at 6:00 PM, followed by speeches and a few shared moments with family and friends.",
+      description: "Dinner service begins at 5:00 PM, followed by speeches and a few shared moments with family and friends.",
     },
     {
       time: "Evening (until 11:00 PM)",

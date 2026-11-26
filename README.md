@@ -137,6 +137,34 @@ deploy.
 `stop_grace_period` is set to 20 seconds so in-flight requests and deferred
 activity-log writes finish before the container exits.
 
+### Build arguments
+
+`NEXT_PUBLIC_*` values are compiled into the JavaScript sent to the browser
+rather than read at runtime, so they must be present when the image is built.
+Supplying them only to the running container leaves `undefined` baked into the
+bundle, which is what makes the map fall back to its "coming soon" panel.
+
+`docker-compose.yaml` passes them as build args, so a build from the compose
+file picks them up from your environment:
+
+```bash
+docker compose build
+```
+
+Building the image directly needs them spelled out:
+
+```bash
+docker build \
+  --build-arg NEXT_PUBLIC_GOOGLE_MAPS_API_KEY="$NEXT_PUBLIC_GOOGLE_MAPS_API_KEY" \
+  --build-arg NEXT_PUBLIC_SITE_URL="$NEXT_PUBLIC_SITE_URL" \
+  -t docker.abck.ca/rsvp:latest .
+```
+
+Changing either value means rebuilding the image; restarting the container is
+not enough. Both are public by design, since they reach every visitor's
+browser, so restrict the Maps key by HTTP referrer rather than treating it as
+a secret.
+
 ### Backups
 
 The wider server's backup regime covers the data. To take a snapshot before a

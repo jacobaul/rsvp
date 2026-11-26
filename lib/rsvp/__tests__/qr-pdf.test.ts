@@ -45,7 +45,7 @@ describe("wrapText", () => {
 });
 
 describe("buildQrSheetPdf", () => {
-  it("produces a valid PDF with one page per six parties", async () => {
+  it("produces a valid PDF, a front and a back per six parties", async () => {
     const entries = Array.from({ length: 7 }, (_, index) => ({
       partyName: `Party ${index + 1}`,
       formattedCode: "ABCD-EFGH",
@@ -57,11 +57,13 @@ describe("buildQrSheetPdf", () => {
     expect(Buffer.from(bytes.subarray(0, 5)).toString()).toBe("%PDF-");
 
     const parsed = await PDFDocument.load(bytes);
-    expect(parsed.getPageCount()).toBe(2);
+    // Seven parties need two sheets, and each sheet is two pages.
+    expect(parsed.getPageCount()).toBe(4);
     expect(parsed.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
+    expect(parsed.getPage(1).getSize()).toEqual({ width: 612, height: 792 });
   });
 
-  it("makes a single page for a single party", async () => {
+  it("makes one sheet, two pages, for a single party", async () => {
     const bytes = await buildQrSheetPdf([
       {
         partyName: "Zach Mayo",
@@ -71,11 +73,25 @@ describe("buildQrSheetPdf", () => {
     ]);
 
     const parsed = await PDFDocument.load(bytes);
-    expect(parsed.getPageCount()).toBe(1);
+    expect(parsed.getPageCount()).toBe(2);
+  });
+
+  it("always emits an even page count so duplex printing stays aligned", async () => {
+    for (const count of [1, 6, 7, 12, 13]) {
+      const entries = Array.from({ length: count }, (_, index) => ({
+        partyName: `Party ${index}`,
+        formattedCode: "ABCD-EFGH",
+        url: "https://example.test/rsvp/ABCD-EFGH",
+      }));
+
+      const parsed = await PDFDocument.load(await buildQrSheetPdf(entries));
+      expect(parsed.getPageCount() % 2).toBe(0);
+      expect(parsed.getPageCount()).toBe(Math.ceil(count / 6) * 2);
+    }
   });
 
   it("handles an empty list without throwing", async () => {
     const parsed = await PDFDocument.load(await buildQrSheetPdf([]));
-    expect(parsed.getPageCount()).toBe(1);
+    expect(parsed.getPageCount()).toBe(2);
   });
 });

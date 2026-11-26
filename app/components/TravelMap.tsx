@@ -8,6 +8,8 @@ const venue = {
   address: "1070 Tillicum Rd, Victoria, BC",
   mapHref: "https://maps.app.goo.gl/veZERSgR99bXjwLy8",
   center: { lat: 48.446657064899625, lng: -123.4047782421112 },
+  /** Where the pin sits: the pavilion itself. */
+  position: { lat: 48.446655, lng: -123.404759 },
 };
 
 let mapsOptionsConfigured = false;
@@ -16,15 +18,12 @@ export function TravelMap() {
   const mapRef = useRef<HTMLDivElement | null>(null);
   const [loadError, setLoadError] = useState(false);
 
+  // Inlined at build time, so a missing key is known during render. Setting
+  // state for it inside the effect would only cause a second render.
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+
   useEffect(() => {
-    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-
-    if (!apiKey) {
-      setLoadError(true);
-      return;
-    }
-
-    if (!mapRef.current) {
+    if (!apiKey || !mapRef.current) {
       return;
     }
 
@@ -40,7 +39,12 @@ export function TravelMap() {
           mapsOptionsConfigured = true;
         }
 
-        const { Map } = await importLibrary("maps");
+        // AdvancedMarkerElement replaces the deprecated Marker class and needs
+        // the map to have a mapId, which it does below.
+        const [{ Map }, { AdvancedMarkerElement }] = await Promise.all([
+          importLibrary("maps"),
+          importLibrary("marker"),
+        ]);
 
         if (cancelled || !mapRef.current) {
           return;
@@ -56,6 +60,12 @@ export function TravelMap() {
           fullscreenControl: false,
           mapId: "cb04df4115ba28f486c30333",
         });
+
+        new AdvancedMarkerElement({
+          map,
+          position: venue.position,
+          title: `${venue.name}, ${venue.address}`,
+        });
       } catch {
         if (!cancelled) {
           setLoadError(true);
@@ -68,9 +78,9 @@ export function TravelMap() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [apiKey]);
 
-  if (loadError) {
+  if (!apiKey || loadError) {
     return (
       <div className="border border-accent/25 bg-card px-8 py-10 sm:px-10 sm:py-12">
         <p className="text-sm uppercase tracking-[0.45em] text-accent">Map Coming Soon</p>
