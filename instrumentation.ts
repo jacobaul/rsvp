@@ -16,4 +16,14 @@ export async function register() {
   const { runMigrations } = await import("@/lib/db/migrate");
 
   await runMigrations();
+
+  // A shower email blast interrupted by a restart resumes here. Failing to
+  // resume must not stop the server from starting.
+  try {
+    const { resumeSendQueue } = await import("@/lib/shower/send-worker");
+
+    await resumeSendQueue();
+  } catch (error) {
+    console.error("[shower] could not resume the send queue", error);
+  }
 }

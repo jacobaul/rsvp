@@ -6,7 +6,14 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/rsvp/", "/admin", "/admin/", "/api/"],
+      disallow: [
+        "/rsvp/",
+        "/admin",
+        "/admin/",
+        "/api/",
+        "/shower/",
+        "/shower-assets/",
+      ],
     },
   };
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { EVENT_TIME_ZONE } from "@/lib/rsvp/time";
+import { EVENT_TIME_ZONE, effectiveTimeZone } from "@/lib/rsvp/time";
 
 export function PageHeading({
   title,
@@ -121,7 +121,7 @@ export function formatDateTime(value: Date | null | undefined): string {
   return new Intl.DateTimeFormat("en-CA", {
     dateStyle: "medium",
     timeStyle: "short",
-    timeZone: EVENT_TIME_ZONE,
+    timeZone: effectiveTimeZone(EVENT_TIME_ZONE, value),
   }).format(value);
 }
 
@@ -132,6 +132,6 @@ export function formatDate(value: Date | null | undefined): string {
 
   return new Intl.DateTimeFormat("en-CA", {
     dateStyle: "medium",
-    timeZone: EVENT_TIME_ZONE,
+    timeZone: effectiveTimeZone(EVENT_TIME_ZONE, value),
   }).format(value);
 }

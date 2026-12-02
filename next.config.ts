@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
 
   // postgres.js opens raw sockets; keep it out of the bundler.
-  serverExternalPackages: ["postgres"],
+  serverExternalPackages: ["postgres", "nodemailer"],
 
   experimental: {
     serverActions: {
@@ -50,6 +50,38 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
+      },
+      {
+        // Shower guest pages carry a personal token in the URL.
+        source: "/shower/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          // Framed only by this site: the admin's guest-page preview.
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'self'",
+          },
+        ],
+      },
+      {
+        source: "/shower/admin/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+      {
+        source: "/api/shower/admin/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
+      {
+        // Card image and tracking pixel, fetched by mail clients. Caching is
+        // set per route; these must simply stay out of search results.
+        source: "/shower-assets/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
       {
         source: "/api/admin/:path*",

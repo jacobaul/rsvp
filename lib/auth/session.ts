@@ -3,12 +3,29 @@ import "server-only";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 
+/**
+ * Two separate admin areas share this module and the signing secret. Each has
+ * its own cookie and its own role claim, and a token is only accepted where
+ * its role matches, so neither session opens the other area.
+ */
+export type SessionRole = "admin" | "shower_admin";
+
 export const SESSION_COOKIE = "rsvp_admin_session";
+export const SHOWER_SESSION_COOKIE = "shower_admin_session";
 export const SESSION_PATH = "/";
 const SESSION_DAYS = 7;
 
+const COOKIE_BY_ROLE: Record<SessionRole, string> = {
+  admin: SESSION_COOKIE,
+  shower_admin: SHOWER_SESSION_COOKIE,
+};
+
+export function sessionCookieName(role: SessionRole): string {
+  return COOKIE_BY_ROLE[role];
+}
+
 export type SessionPayload = {
-  role: "admin";
+  role: SessionRole;
   issuedAt: number;
 };
 
@@ -32,8 +49,13 @@ export async function encryptSession(payload: SessionPayload): Promise<string> {
     .sign(secretKey());
 }
 
+/**
+ * Verifies the token and that it was issued for `role`. A valid token for the
+ * other area returns null, the same as no token at all.
+ */
 export async function decryptSession(
   token: string | undefined,
+  role: SessionRole = "admin",
 ): Promise<SessionPayload | null> {
   if (!token) {
     return null;
@@ -44,12 +66,12 @@ export async function decryptSession(
       algorithms: ["HS256"],
     });
 
-    if (payload.role !== "admin") {
+    if (payload.role !== role) {
       return null;
     }
 
     return {
-      role: "admin",
+      role,
       issuedAt: Number(payload.issuedAt ?? 0),
     };
   } catch {
@@ -57,12 +79,12 @@ export async function decryptSession(
   }
 }
 
-export async function createSession(): Promise<void> {
+export async function createSession(role: SessionRole = "admin"): Promise<void> {
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
-  const token = await encryptSession({ role: "admin", issuedAt: Date.now() });
+  const token = await encryptSession({ role, issuedAt: Date.now() });
   const store = await cookies();
 
-  store.set(SESSION_COOKIE, token, {
+  store.set(sessionCookieName(role), token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -71,13 +93,15 @@ export async function createSession(): Promise<void> {
   });
 }
 
-export async function deleteSession(): Promise<void> {
+export async function deleteSession(role: SessionRole = "admin"): Promise<void> {
   const store = await cookies();
-  store.delete({ name: SESSION_COOKIE, path: SESSION_PATH });
+  store.delete({ name: sessionCookieName(role), path: SESSION_PATH });
 }
 
-export async function readSession(): Promise<SessionPayload | null> {
+export async function readSession(
+  role: SessionRole = "admin",
+): Promise<SessionPayload | null> {
   const store = await cookies();
 
-  return decryptSession(store.get(SESSION_COOKIE)?.value);
+  return decryptSession(store.get(sessionCookieName(role))?.value, role);
 }

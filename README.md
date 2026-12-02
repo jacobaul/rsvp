@@ -6,6 +6,11 @@ responses, and an activity log.
 
 The design notes behind this live in [docs/rsvp-admin-plan.md](docs/rsvp-admin-plan.md).
 
+The same deployment also carries a separate emailed invitation for the bridal
+shower, with its own guest list and its own admin area. See
+[Bridal shower e-vite](#bridal-shower-e-vite) below and
+[docs/shower-evite-plan.md](docs/shower-evite-plan.md).
+
 ## How the RSVP flow works
 
 Each invited party gets one card carrying a QR code and an eight-character
@@ -52,6 +57,9 @@ the guest flow immediately.
 | `NEXT_PUBLIC_SITE_URL` | Fallback base URL for QR codes when the admin Settings page has none. |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Travel page map. |
 | `TUNNEL_TOKEN` | Cloudflare tunnel, production only. |
+| `SHOWER_ADMIN_PASSWORD_HASH` | Shower admin password. Output of `pnpm admin:password`, pasted unquoted. Separate from `ADMIN_PASSWORD_HASH`. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Outgoing mail for the shower. Port 465 uses implicit TLS; other ports use STARTTLS when offered. |
+| `SHOWER_MAIL_FROM` | The sending mailbox. Sending is disabled until this and `SMTP_HOST` are set. |
 
 ## Scripts
 
@@ -203,3 +211,68 @@ pg_restore -d "$DATABASE_URL" --clean rsvp-2027-01-09.dump
   separator. If you add a secret containing `$`, escape it as `\$`.
 - Integration tests create a throwaway database per test file from the real
   migrations, and skip themselves when no Postgres is reachable.
+
+## Bridal shower e-vite
+
+A second, independent feature in the same deployment: an emailed invitation
+with a personal RSVP page per guest. It shares nothing with the wedding's
+parties and guests, and it has its own admin at `/shower/admin` with its own
+password. Neither admin session opens the other area.
+
+### How it works
+
+Each invitee gets a private link, `/shower/<token>`. The email shows the card
+artwork, the event details and an RSVP button that opens that link. On the page
+a guest answers Yes or No, gives a headcount if their invitation allows more
+than one, and can leave a note. They can change the answer until the deadline.
+
+### Setting it up
+
+1. Set `SHOWER_ADMIN_PASSWORD_HASH`, the `SMTP_*` variables and
+   `SHOWER_MAIL_FROM`, then restart. The site URL in the wedding admin's
+   Settings is used for every link in the emails, so it must be the public
+   address.
+2. Sign in at `/shower/admin/login`.
+3. **Event**: title, hosts, date and time, venue, RSVP deadline, registry
+   links, the email subject and message, the reply-to address, and who is
+   notified when a guest responds.
+4. **Card**: upload the artwork as a PNG or JPEG. Recommended 1200 px wide,
+   5:7 portrait, under 1 MB. This screen previews the email and the guest page.
+5. **Guests**: add invitees one at a time or import a CSV with the columns
+   `name`, `email`, `phone`, `max_guests`. Only `name` is required. An invitee
+   with no email is "link only": copy their link and send it yourself.
+6. **Send**: pick the message type, check the preview and the recipient list,
+   send a test to yourself, then send.
+
+Before the first real send, the sending domain needs SPF, DKIM and DMARC
+records, and the sending mailbox should forward to the host, because bounces
+return to it. The checklist is in section 9 of the plan.
+
+### Sending
+
+- Four message types: Invitation, Reminder, Details changed, Cancellation.
+  Each has fixed recipient rules, shown on the send screen along with who is
+  excluded and why.
+- Messages go out one every 5 seconds from a queue held in the database. The
+  progress page updates by itself, and sending continues if it is closed.
+- Running Invitation again only reaches guests who have not had one, so it is
+  safe after adding people.
+- If the server restarts mid-send, the queue resumes at boot. The one message
+  that was in flight is marked Unknown and is not retried automatically; the
+  batch page offers Resend or Mark failed for it.
+- After three mail-server errors in a row the rest of the batch is failed, and
+  can be retried from the batch page once the server is reachable.
+
+### What the statuses mean
+
+| Status | Source | Reliability |
+| --- | --- | --- |
+| Sent | The mail server accepted the message. | Not proof it reached the inbox. |
+| Opened (approx.) | A 1x1 image in the email was fetched. | A hint. Apple Mail fetches it unread; many apps block it. |
+| Viewed | A script on the guest page reported in. | Reliable. Link scanners and the host's own visits are not counted. |
+| Responded | The guest submitted the form, or the host recorded an answer. | Exact. |
+| Bounced | Set by the host, or automatically when the server rejects the address. | Excluded from all email until the address is corrected. |
+| No activity | Sent over 3 days ago, not opened, not viewed. | Likely in a spam folder. Follow up another way. |
+
+A reply to the invitation email is not an RSVP. Record it on that guest's page
+under Response.

@@ -4,15 +4,19 @@ import {
   EVENT_TIME_ZONE,
   deadlineFromDateInput,
   deadlineToDateInput,
+  effectiveTimeZone,
   formatEventDate,
+  instantFromDateTimeInput,
+  instantToDateTimeInput,
 } from "../time";
 
 describe("deadlineFromDateInput", () => {
   it("stores the end of the chosen day in the event timezone", () => {
     const deadline = deadlineFromDateInput("2026-12-16")!;
 
-    // 16 Dec is PST (UTC-8), so 23:59:59.999 local is 07:59:59.999Z next day.
-    expect(deadline.toISOString()).toBe("2026-12-17T07:59:59.999Z");
+    // BC stays on UTC-7 all year from 2026, so 23:59:59.999 local on 16 Dec
+    // is 06:59:59.999Z the next day.
+    expect(deadline.toISOString()).toBe("2026-12-17T06:59:59.999Z");
   });
 
   it("round-trips back to the same calendar day", () => {
@@ -29,7 +33,7 @@ describe("deadlineFromDateInput", () => {
   });
 
   it("handles daylight saving on both sides of the year", () => {
-    // PDT (UTC-7) in July, PST (UTC-8) in January.
+    // Before the change: PDT (UTC-7) in July 2026, PST (UTC-8) in January 2026.
     expect(deadlineFromDateInput("2026-07-15")!.toISOString()).toBe(
       "2026-07-16T06:59:59.999Z",
     );
@@ -50,11 +54,11 @@ describe("deadlineFromDateInput", () => {
     const deadline = deadlineFromDateInput("2026-12-16")!;
 
     // 11pm local on the deadline day is still inside the window.
-    const lateOnTheDay = new Date("2026-12-17T07:00:00.000Z");
+    const lateOnTheDay = new Date("2026-12-17T06:00:00.000Z");
     expect(lateOnTheDay < deadline).toBe(true);
 
     // Just after midnight local the next day is outside it.
-    const nextMorning = new Date("2026-12-17T08:30:00.000Z");
+    const nextMorning = new Date("2026-12-17T07:30:00.000Z");
     expect(nextMorning > deadline).toBe(true);
   });
 
@@ -67,7 +71,7 @@ describe("deadlineFromDateInput", () => {
 
   it("trims surrounding whitespace", () => {
     expect(deadlineFromDateInput("  2026-12-16  ")?.toISOString()).toBe(
-      "2026-12-17T07:59:59.999Z",
+      "2026-12-17T06:59:59.999Z",
     );
   });
 });
@@ -90,5 +94,46 @@ describe("deadlineToDateInput", () => {
 describe("EVENT_TIME_ZONE", () => {
   it("is the venue's zone", () => {
     expect(EVENT_TIME_ZONE).toBe("America/Vancouver");
+  });
+});
+
+describe("British Columbia's permanent UTC-7", () => {
+  // These hold on any Node: a current one has the rule in its timezone data,
+  // and an older one is corrected by effectiveTimeZone.
+  it("keeps winter dates on UTC-7 from November 2026 onward", () => {
+    expect(deadlineFromDateInput("2026-11-01")!.toISOString()).toBe(
+      "2026-11-02T06:59:59.999Z",
+    );
+    expect(deadlineFromDateInput("2027-01-09")!.toISOString()).toBe(
+      "2027-01-10T06:59:59.999Z",
+    );
+    expect(deadlineFromDateInput("2027-12-25")!.toISOString()).toBe(
+      "2027-12-26T06:59:59.999Z",
+    );
+  });
+
+  it("leaves dates before the change on the old rules", () => {
+    expect(deadlineFromDateInput("2025-12-16")!.toISOString()).toBe(
+      "2025-12-17T07:59:59.999Z",
+    );
+    expect(deadlineFromDateInput("2026-10-31")!.toISOString()).toBe(
+      "2026-11-01T06:59:59.999Z",
+    );
+  });
+
+  it("converts and formats a winter wall-clock time consistently", () => {
+    const instant = instantFromDateTimeInput("2027-01-09T14:00", EVENT_TIME_ZONE)!;
+
+    expect(instant.toISOString()).toBe("2027-01-09T21:00:00.000Z");
+    expect(instantToDateTimeInput(instant, EVENT_TIME_ZONE)).toBe("2027-01-09T14:00");
+  });
+
+  it("does not touch other zones", () => {
+    expect(effectiveTimeZone("America/Toronto", new Date("2027-01-09T12:00:00Z"))).toBe(
+      "America/Toronto",
+    );
+    expect(
+      instantFromDateTimeInput("2027-01-09T14:00", "America/Toronto")!.toISOString(),
+    ).toBe("2027-01-09T19:00:00.000Z");
   });
 });
