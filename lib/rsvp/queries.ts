@@ -1,6 +1,17 @@
 import "server-only";
 
-import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  or,
+  sql,
+  type AnyColumn,
+  type SQL,
+} from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { guests, parties, type Guest, type Party } from "@/lib/db/schema";
@@ -164,15 +175,21 @@ export async function listParties(
 
   const direction = options.direction ?? "asc";
   const order = direction === "desc" ? desc : asc;
+  // `nulls last` has to follow the direction keyword, so these can't go
+  // through asc()/desc(), which append it after the expression.
+  const nullsLast = (column: AnyColumn) =>
+    direction === "desc"
+      ? sql`${column} desc nulls last`
+      : sql`${column} asc nulls last`;
 
   const orderBy = (() => {
     switch (options.sort) {
       case "code":
         return order(parties.code);
       case "last_viewed":
-        return order(sql`${parties.lastViewedAt} nulls last`);
+        return nullsLast(parties.lastViewedAt);
       case "last_response":
-        return order(sql`${parties.lastResponseAt} nulls last`);
+        return nullsLast(parties.lastResponseAt);
       case "created":
         return order(parties.createdAt);
       default:

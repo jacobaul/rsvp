@@ -7,6 +7,7 @@ const links = [
   { href: "/admin", label: "Dashboard", exact: true },
   { href: "/admin/parties", label: "Parties" },
   { href: "/admin/responses", label: "Responses" },
+  { href: "/admin/messages", label: "Messages" },
   { href: "/admin/import", label: "Import" },
   { href: "/admin/qr", label: "QR codes" },
   { href: "/admin/activity", label: "Activity" },
